@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>FootTrack — Academy Planning</title>
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg-primary: #ffffff;
+    --bg-secondary: #f5f5f4;
+    --bg-tertiary: #eeede9;
+    --text-primary: #1a1a18;
+    --text-secondary: #6b6b67;
+    --text-tertiary: #9e9e9a;
+    --border: rgba(0,0,0,0.12);
+    --border-md: rgba(0,0,0,0.22);
+    --green: #1D9E75;
+    --green-light: #E1F5EE;
+    --green-dark: #0F6E56;
+    --radius: 8px;
+    --radius-lg: 12px;
+  }
+  html, body, #root { height: 100%; font-family: -apple-system, 'Segoe UI', sans-serif; }
+  body { background: var(--bg-tertiary); color: var(--text-primary); }
+  button { font-family: inherit; }
+  input, select, textarea { font-family: inherit; }
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+  input[type=date], input[type=time], input[type=number], input[type=text] {
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    border: 0.5px solid var(--border-md);
+    border-radius: var(--radius);
+    padding: 8px 12px;
+    font-size: 13px;
+    width: 100%;
+    outline: none;
+  }
+  select {
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    border: 0.5px solid var(--border-md);
+    border-radius: var(--radius);
+    padding: 8px 12px;
+    font-size: 13px;
+    width: 100%;
+    outline: none;
+    cursor: pointer;
+  }
+  input:focus, select:focus { border-color: var(--green); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef } = React;
+ 
+// ─── Données initiales ────────────────────────────────────────────────────────
+const TEAMS = [
+  { id:1, name:"U8 – Espoirs",    color:"#1D9E75", short:"U8"  },
+  { id:2, name:"U10 – Étoiles",   color:"#378ADD", short:"U10" },
+  { id:3, name:"U13 – Lions",     color:"#EF9F27", short:"U13" },
+  { id:4, name:"U15 – Panthères", color:"#D4537E", short:"U15" },
+  { id:5, name:"U17 – Aigles",    color:"#7F77DD", short:"U17" },
+  { id:6, name:"U20 – Élite",     color:"#D85A30", short:"U20" },
+];
+ 
+const INIT_PLAYERS = [
+  { id:1,  name:"Moussa Ndiaye",   teamId:3, role:"Joueur",   number:10 },
+  { id:2,  name:"Aminata Diallo",  teamId:4, role:"Joueur",   number:7  },
+  { id:3,  name:"Ibrahima Sarr",   teamId:6, role:"Joueur",   number:9  },
+  { id:4,  name:"Fatou Ba",        teamId:2, role:"Joueur",   number:5  },
+  { id:5,  name:"Cheikh Mbaye",    teamId:1, role:"Gardien",  number:1  },
+  { id:6,  name:"Rokhaya Diop",    teamId:5, role:"Joueur",   number:11 },
+  { id:7,  name:"Omar Sy",         teamId:3, role:"Capitaine",number:8  },
+  { id:8,  name:"Aissatou Fall",   teamId:6, role:"Joueur",   number:3  },
+  { id:9,  name:"Babacar Thiam",   teamId:2, role:"Joueur",   number:6  },
+  { id:10, name:"Ndéye Seck",      teamId:4, role:"Joueur",   number:2  },
+];
+ 
+const INIT_COACHES = [
+  { id:1, name:"Pape Diallo",  teamId:3, phone:"+221 77 123 45 67" },
+  { id:2, name:"Ndeye Faye",   teamId:4, phone:"+221 78 234 56 78" },
+  { id:3, name:"Seydou Fall",  teamId:6, phone:"+221 70 345 67 89" },
+  { id:4, name:"Awa Ndiaye",   teamId:1, phone:"+221 76 456 78 90" },
+];
+ 
+const pad = n => String(n).padStart(2,"0");
+const today = new Date();
+const fmtDate = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const dateOffset = (n,t) => { const d=new Date(today); d.setDate(d.getDate()+n); return {date:fmtDate(d),time:t}; };
+ 
+const INIT_EVENTS = [
+  { id:1, type:"training", teamId:3, title:"Entraînement U13", ...dateOffset(1,"10:00"), location:"Terrain principal" },
+  { id:2, type:"training", teamId:5, title:"Entraînement U17", ...dateOffset(1,"15:00"), location:"Terrain B" },
+  { id:3, type:"match",    teamId:3, title:"U13 Lions vs Dakar FC",      ...dateOffset(5,"15:00"), location:"Terrain Léopold",  opponent:"Dakar FC",       home:true  },
+  { id:4, type:"match",    teamId:5, title:"U17 Aigles vs AS Pikine",    ...dateOffset(5,"17:00"), location:"Stade Alassane",   opponent:"AS Pikine",      home:false },
+  { id:5, type:"training", teamId:6, title:"Entraînement U20",  ...dateOffset(2,"09:00"), location:"Terrain principal" },
+  { id:6, type:"training", teamId:1, title:"Entraînement U8",   ...dateOffset(3,"08:30"), location:"Terrain C" },
+  { id:7, type:"match",    teamId:6, title:"U20 Élite vs Olympique",     ...dateOffset(8,"10:00"), location:"Terrain Léopold",  opponent:"Olympique Dakar",home:true  },
+  { id:8, type:"training", teamId:2, title:"Entraînement U10",  ...dateOffset(0,"16:00"), location:"Terrain B" },
+  { id:9, type:"training", teamId:4, title:"Entraînement U15",  ...dateOffset(2,"14:00"), location:"Terrain A" },
+  { id:10,type:"match",    teamId:2, title:"U10 Étoiles vs Jeunesse",    ...dateOffset(10,"09:00"),location:"Terrain C",        opponent:"Jeunesse FC",    home:true  },
+];
+ 
+const buildAttendance = () => {
+  const a = {};
+  INIT_EVENTS.filter(e=>e.type==="training").forEach(ev=>
+    INIT_PLAYERS.filter(p=>p.teamId===ev.teamId).forEach(pl=>{ a[`${ev.id}_${pl.id}`]=Math.random()>0.25; })
+  );
+  return a;
+};
+ 
+// ─── Storage helpers ──────────────────────────────────────────────────────────
+const load = (key, fallback) => { try { const v=localStorage.getItem(key); return v?JSON.parse(v):fallback; } catch{ return fallback; } };
+const save = (key, val) => { try { localStorage.setItem(key, JSON.stringify(val)); } catch{} };
+ 
+// ─── Utils ────────────────────────────────────────────────────────────────────
+const initials = n => n.split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase();
+const AV_BG = ["#E1F5EE","#E6F1FB","#FAEEDA","#EEEDFE","#FBEAF0","#EAF3DE"];
+const AV_FG = ["#0F6E56","#185FA5","#854F0B","#534AB7","#993556","#3B6D11"];
+ 
+// ─── Micro components ─────────────────────────────────────────────────────────
+function Av({name, size=32, idx=0}) {
+  return <div style={{width:size,height:size,borderRadius:"50%",display:"flex",alignItems:"center",
+    justifyContent:"center",fontSize:size*0.34,fontWeight:600,flexShrink:0,
+    background:AV_BG[idx%6],color:AV_FG[idx%6]}}>{initials(name)}</div>;
+}
+ 
+function Tag({color="green",children}) {
+  const C={green:{bg:"#E1F5EE",fg:"#0F6E56"},amber:{bg:"#FAEEDA",fg:"#854F0B"},
+    red:{bg:"#FCEBEB",fg:"#A32D2D"},blue:{bg:"#E6F1FB",fg:"#185FA5"},gray:{bg:"#f0efeb",fg:"#5F5E5A"}};
+  const c=C[color]||C.green;
+  return <span style={{display:"inline-block",fontSize:10,padding:"2px 8px",borderRadius:20,
+    background:c.bg,color:c.fg,fontWeight:600,whiteSpace:"nowrap"}}>{children}</span>;
+}
+ 
+function Card({children, style={}}) {
+  return <div style={{background:"var(--bg-primary)",border:"0.5px solid var(--border)",
+    borderRadius:12,padding:16,...style}}>{children}</div>;
+}
+ 
+function SectionTitle({children,action}) {
+  return <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14}}>
+    <span style={{fontSize:15,fontWeight:600}}>{children}</span>
+    {action}
+  </div>;
+}
+ 
+function BtnPrimary({children,onClick,small=false}) {
+  return <button onClick={onClick} style={{background:"#1D9E75",color:"#fff",border:"none",
+    borderRadius:8,padding:small?"6px 12px":"8px 16px",fontSize:small?11:13,fontWeight:600,
+    cursor:"pointer",display:"flex",alignItems:"center",gap:6,whiteSpace:"nowrap"}}>{children}</button>;
+}
+ 
+function BtnGhost({children,onClick,active=false}) {
+  return <button onClick={onClick} style={{background:active?"#E1F5EE":"transparent",
+    color:active?"#0F6E56":"var(--text-secondary)",border:"0.5px solid var(--border)",
+    borderRadius:20,padding:"5px 12px",fontSize:12,fontWeight:active?600:400,cursor:"pointer"}}>
+    {children}</button>;
+}
+ 
+function Modal({open,onClose,title,children}) {
+  if(!open) return null;
+  return <div onClick={e=>{if(e.target===e.currentTarget)onClose();}}
+    style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.4)",display:"flex",
+      alignItems:"center",justifyContent:"center",zIndex:999,padding:16}}>
+    <div style={{background:"var(--bg-primary)",borderRadius:16,border:"0.5px solid var(--border)",
+      width:"100%",maxWidth:480,maxHeight:"90vh",overflowY:"auto",
+      boxShadow:"0 16px 48px rgba(0,0,0,0.18)"}}>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",
+        padding:"16px 20px",borderBottom:"0.5px solid var(--border)"}}>
+        <span style={{fontWeight:700,fontSize:15}}>{title}</span>
+        <button onClick={onClose} style={{background:"none",border:"none",cursor:"pointer",
+          color:"var(--text-secondary)",fontSize:22,lineHeight:1}}>×</button>
+      </div>
+      <div style={{padding:20}}>{children}</div>
+    </div>
+  </div>;
+}
+ 
+function Field({label,children}) {
+  return <div style={{marginBottom:14}}>
+    {label&&<div style={{fontSize:12,color:"var(--text-secondary)",marginBottom:5,fontWeight:500}}>{label}</div>}
+    {children}
+  </div>;
+}
+ 
+function SaveBtn({onClick,children="Enregistrer"}) {
+  return <button onClick={onClick} style={{width:"100%",background:"#1D9E75",color:"#fff",
+    border:"none",borderRadius:8,padding:"11px",fontSize:13,fontWeight:700,cursor:"pointer",marginTop:6}}>
+    {children}</button>;
+}
+ 
+// ─── Main App ─────────────────────────────────────────────────────────────────
+function App() {
+  const [page,      setPage]      = useState("dashboard");
+  const [sidebar,   setSidebar]   = useState(true);
+  const [filterT,   setFilterT]   = useState(0);
+  const [players,   setPlayers]   = useState(()=>load("ft_players",  INIT_PLAYERS));
+  const [coaches,   setCoaches]   = useState(()=>load("ft_coaches",  INIT_COACHES));
+  const [events,    setEvents]    = useState(()=>load("ft_events",   INIT_EVENTS));
+  const [att,       setAtt]       = useState(()=>load("ft_att",      buildAttendance()));
+ 
+  useEffect(()=>save("ft_players",  players), [players]);
+  useEffect(()=>save("ft_coaches",  coaches), [coaches]);
+  useEffect(()=>save("ft_events",   events),  [events]);
+  useEffect(()=>save("ft_att",      att),     [att]);
+ 
+  const teamOf   = id => TEAMS.find(t=>t.id===id)||{name:"—",color:"#888",short:"?"};
+  const addEv    = e  => setEvents(p=>[...p,{...e,id:Date.now()}]);
+  const delEv    = id => setEvents(p=>p.filter(e=>e.id!==id));
+  const addPl    = pl => setPlayers(p=>[...p,{...pl,id:Date.now()}]);
+  const delPl    = id => setPlayers(p=>p.filter(e=>e.id!==id));
+  const addCo    = c  => setCoaches(p=>[...p,{...c,id:Date.now()}]);
+  const delCo    = id => setCoaches(p=>p.filter(e=>e.id!==id));
+  const toggleAtt= (eid,pid) => {
+    const k=`${eid}_${pid}`;
+    setAtt(p=>({...p,[k]:p[k]===undefined?true:p[k]?false:undefined}));
+  };
+ 
+  const filt = filterT===0 ? events : events.filter(e=>e.teamId===filterT);
+  const todayStr = fmtDate(today);
+  const upcoming = events.filter(e=>e.type==="match"&&e.date>=todayStr).length;
+  const trainings = events.filter(e=>e.type==="training").length;
+  const attVals = Object.values(att);
+  const attRate = attVals.length ? Math.round(attVals.filter(v=>v===true).length/attVals.length*100) : 0;
+ 
+  const NAV = [
+    {id:"dashboard", icon:"ti-layout-dashboard", label:"Tableau de bord"},
+    {id:"calendar",  icon:"ti-calendar",          label:"Calendrier"},
+    {id:"matches",   icon:"ti-shield-half",        label:"Matchs"},
+    {id:"attendance",icon:"ti-clipboard-check",   label:"Présences"},
+    {id:"players",   icon:"ti-users",              label:"Joueurs"},
+    {id:"coaches",   icon:"ti-user-star",          label:"Entraîneurs"},
+  ];
+ 
+  // ── SIDEBAR ──
+  const Sidebar = () => (
+    <div style={{width:sidebar?212:58,flexShrink:0,background:"var(--bg-primary)",
+      borderRight:"0.5px solid var(--border)",display:"flex",flexDirection:"column",
+      transition:"width 0.2s ease",overflow:"hidden",height:"100vh",position:"sticky",top:0}}>
+      {/* Logo */}
+      <div style={{padding:"14px 12px",borderBottom:"0.5px solid var(--border)",
+        display:"flex",alignItems:"center",gap:10,minHeight:58}}>
+        <div style={{width:34,height:34,background:"#1D9E75",borderRadius:9,flexShrink:0,
+          display:"flex",alignItems:"center",justifyContent:"center"}}>
+          <i className="ti ti-ball-football" style={{color:"#fff",fontSize:19}}/>
+        </div>
+        {sidebar&&<div style={{lineHeight:1.25,overflow:"hidden"}}>
+          <div style={{fontWeight:800,fontSize:15,letterSpacing:"-0.02em"}}>FootTrack</div>
+          <div style={{fontSize:10,color:"var(--text-tertiary)"}}>Academy Planning</div>
+        </div>}
+        <button onClick={()=>setSidebar(p=>!p)} style={{marginLeft:"auto",background:"none",
+          border:"none",cursor:"pointer",color:"var(--text-tertiary)",fontSize:18,flexShrink:0,
+          display:"flex",alignItems:"center",justifyContent:"center",width:28,height:28}}>
+          <i className={`ti ${sidebar?"ti-chevron-left":"ti-chevron-right"}`}/>
+        </button>
+      </div>
+ 
+      {/* Nav */}
+      <nav style={{flex:1,padding:"10px 8px",overflowY:"auto"}}>
+        {sidebar&&<div style={{fontSize:9,textTransform:"uppercase",letterSpacing:"0.1em",
+          color:"var(--text-tertiary)",padding:"4px 6px 8px",fontWeight:600}}>Navigation</div>}
+        {NAV.map(n=>(
+          <button key={n.id} onClick={()=>setPage(n.id)} style={{
+            display:"flex",alignItems:"center",gap:10,width:"100%",padding:sidebar?"9px 10px":"10px",
+            borderRadius:9,fontSize:13,fontWeight:page===n.id?600:400,cursor:"pointer",marginBottom:2,
+            border:"none",justifyContent:sidebar?"flex-start":"center",transition:"background 0.1s",
+            background:page===n.id?"#E1F5EE":"transparent",
+            color:page===n.id?"#0F6E56":"var(--text-secondary)"}}>
+            <i className={`ti ${n.icon}`} style={{fontSize:17,flexShrink:0}}/>
+            {sidebar&&n.label}
+          </button>
+        ))}
+ 
+        {sidebar&&<>
+          <div style={{fontSize:9,textTransform:"uppercase",letterSpacing:"0.1em",
+            color:"var(--text-tertiary)",padding:"14px 6px 8px",fontWeight:600}}>Filtrer par équipe</div>
+          <button onClick={()=>setFilterT(0)} style={{display:"flex",alignItems:"center",gap:8,
+            width:"100%",padding:"7px 10px",borderRadius:9,fontSize:12,border:"none",cursor:"pointer",
+            background:filterT===0?"#E1F5EE":"transparent",color:filterT===0?"#0F6E56":"var(--text-secondary)",
+            fontWeight:filterT===0?600:400}}>
+            <span style={{width:8,height:8,borderRadius:"50%",background:"#aaa",flexShrink:0}}/>Toutes
+          </button>
+          {TEAMS.map(t=>(
+            <button key={t.id} onClick={()=>setFilterT(t.id)} style={{display:"flex",alignItems:"center",
+              gap:8,width:"100%",padding:"7px 10px",borderRadius:9,fontSize:12,border:"none",cursor:"pointer",
+              background:filterT===t.id?"#E1F5EE":"transparent",
+              color:filterT===t.id?"#0F6E56":"var(--text-secondary)",
+              fontWeight:filterT===t.id?600:400}}>
+              <span style={{width:8,height:8,borderRadius:"50%",background:t.color,flexShrink:0}}/>
+              {t.name}
+            </button>
+          ))}
+        </>}
+      </nav>
+ 
+      {/* Footer */}
+      {sidebar&&<div style={{padding:"12px 14px",borderTop:"0.5px solid var(--border)",
+        fontSize:11,color:"var(--text-tertiary)"}}>
+        <div style={{fontWeight:600,color:"var(--text-secondary)",marginBottom:2}}>
+          {players.length} joueurs · {coaches.length} coachs
+        </div>
+        <div>Données sauvegardées localement</div>
+      </div>}
+    </div>
+  );
+ 
+  // ── TOPBAR ──
+  const Topbar = () => (
+    <div style={{padding:"12px 22px",background:"var(--bg-primary)",
+      borderBottom:"0.5px solid var(--border)",display:"flex",alignItems:"center",
+      justifyContent:"space-between",flexShrink:0}}>
+      <div>
+        <div style={{fontWeight:700,fontSize:14}}>{NAV.find(n=>n.id===page)?.label}</div>
+        <div style={{fontSize:11,color:"var(--text-tertiary)",marginTop:1}}>
+          {filterT===0?"Toutes les équipes":teamOf(filterT).name}
+        </div>
+      </div>
+      <div style={{display:"flex",alignItems:"center",gap:12}}>
+        <div style={{fontSize:12,color:"var(--text-secondary)",textAlign:"right"}}>
+          <div style={{fontWeight:600}}>{new Date().toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"})}</div>
+        </div>
+        <div style={{width:34,height:34,borderRadius:"50%",background:"#1D9E75",
+          display:"flex",alignItems:"center",justifyContent:"center"}}>
+          <i className="ti ti-user" style={{color:"#fff",fontSize:16}}/>
+        </div>
+      </div>
+    </div>
+  );
+ 
+  // ── DASHBOARD ──
+  const Dashboard = () => {
+    const nextEvs = filt.filter(e=>e.date>=todayStr).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,6);
+    return (
+      <div style={{padding:"22px 22px"}}>
+        <div style={{marginBottom:22}}>
+          <div style={{fontSize:22,fontWeight:800,letterSpacing:"-0.02em"}}>Bonjour 👋</div>
+          <div style={{fontSize:13,color:"var(--text-secondary)",marginTop:3}}>
+            {new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}
+          </div>
+        </div>
+ 
+        {/* KPIs */}
+        <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:10,marginBottom:20}}>
+          {[
+            {label:"Séances planifiées",  val:trainings,          sub:"entraînements",  icon:"ti-run"},
+            {label:"Matchs à venir",       val:upcoming,           sub:"compétitions",   icon:"ti-shield-half"},
+            {label:"Taux de présence",     val:attRate+"%",        sub:"toutes équipes", icon:"ti-chart-bar"},
+            {label:"Joueurs inscrits",     val:players.length,     sub:TEAMS.length+" équipes",icon:"ti-users"},
+          ].map(k=>(
+            <div key={k.label} style={{background:"var(--bg-secondary)",borderRadius:10,padding:"14px 16px"}}>
+              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:6}}>
+                <span style={{fontSize:11,color:"var(--text-secondary)",fontWeight:500}}>{k.label}</span>
+                <i className={`ti ${k.icon}`} style={{fontSize:15,color:"var(--text-tertiary)"}}/>
+              </div>
+              <div style={{fontSize:26,fontWeight:800,letterSpacing:"-0.02em"}}>{k.val}</div>
+              <div style={{fontSize:11,color:"var(--text-tertiary)",marginTop:2}}>{k.sub}</div>
+            </div>
+          ))}
+        </div>
+ 
+        <div style={{display:"grid",gridTemplateColumns:"1.1fr 0.9fr",gap:14}}>
+          {/* Prochains événements */}
+          <Card>
+            <div style={{fontWeight:700,fontSize:13,marginBottom:14,display:"flex",alignItems:"center",gap:7}}>
+              <i className="ti ti-calendar" style={{fontSize:16,color:"#1D9E75"}}/>Prochains événements
+            </div>
+            {nextEvs.length===0&&<div style={{color:"var(--text-tertiary)",fontSize:12,textAlign:"center",padding:"20px 0"}}>Aucun événement à venir</div>}
+            {nextEvs.map(ev=>{
+              const t=teamOf(ev.teamId);
+              const d=new Date(ev.date+"T12:00");
+              return <div key={ev.id} style={{display:"flex",gap:10,padding:"9px 0",
+                borderBottom:"0.5px solid var(--border)",alignItems:"center"}}>
+                <div style={{width:38,textAlign:"center",background:"var(--bg-secondary)",
+                  borderRadius:7,padding:"5px 3px",flexShrink:0}}>
+                  <div style={{fontSize:9,color:"var(--text-tertiary)",textTransform:"uppercase"}}>
+                    {d.toLocaleDateString("fr-FR",{month:"short"})}
+                  </div>
+                  <div style={{fontSize:16,fontWeight:800,lineHeight:1}}>{d.getDate()}</div>
+                </div>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{fontSize:12,fontWeight:600,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{ev.title}</div>
+                  <div style={{fontSize:11,color:"var(--text-secondary)",marginTop:1}}>
+                    <span style={{display:"inline-block",width:7,height:7,borderRadius:"50%",background:t.color,marginRight:4,verticalAlign:"middle"}}/>
+                    {ev.time} · {ev.location}
+                  </div>
+                </div>
+                <Tag color={ev.type==="match"?"amber":"green"}>{ev.type==="match"?"Match":"Entraîn."}</Tag>
+              </div>;
+            })}
+          </Card>
+ 
+          {/* Présences récentes */}
+          <Card>
+            <div style={{fontWeight:700,fontSize:13,marginBottom:14,display:"flex",alignItems:"center",gap:7}}>
+              <i className="ti ti-clipboard-check" style={{fontSize:16,color:"#1D9E75"}}/>Présences
+            </div>
+            {players.slice(0,7).map((pl,i)=>{
+              const plEvs=events.filter(e=>e.type==="training"&&e.teamId===pl.teamId).slice(-5);
+              const dots=plEvs.map(ev=>{const v=att[`${ev.id}_${pl.id}`];return v===true?"p":v===false?"a":"u";});
+              return <div key={pl.id} style={{display:"flex",alignItems:"center",gap:8,padding:"6px 0",
+                borderBottom:"0.5px solid var(--border)"}}>
+                <Av name={pl.name} size={26} idx={i}/>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{fontSize:12,fontWeight:600,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{pl.name}</div>
+                  <div style={{fontSize:10,color:"var(--text-tertiary)"}}>{teamOf(pl.teamId).short}</div>
+                </div>
+                <div style={{display:"flex",gap:3}}>
+                  {(dots.length?dots:["u","u","u"]).slice(-5).map((d,j)=>(
+                    <div key={j} style={{width:9,height:9,borderRadius:"50%",
+                      background:d==="p"?"#1D9E75":d==="a"?"#E24B4A":"var(--border)"}}/>
+                  ))}
+                </div>
+              </div>;
+            })}
+          </Card>
+        </div>
+      </div>
+    );
+  };
+ 
+  // ── CALENDAR ──
+  const Calendar = () => {
+    const [month, setMonth] = useState(today.getMonth());
+    const [year,  setYear]  = useState(today.getFullYear());
+    const [modal, setModal] = useState(false);
+    const [detail,setDetail]= useState(null);
+    const [form,  setForm]  = useState({type:"training",teamId:TEAMS[0].id,title:"",date:"",time:"09:00",location:"",opponent:"",home:true});
+    const MONTHS=["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
+    const first=(new Date(year,month,1).getDay()+6)%7;
+    const days=new Date(year,month+1,0).getDate();
+    const cells=[...Array(first).fill(null),...Array.from({length:days},(_,i)=>i+1)];
+    const ds=d=>`${year}-${pad(month+1)}-${pad(d)}`;
+    const evOn=d=>filt.filter(e=>e.date===ds(d));
+    const isT=d=>ds(d)===todayStr;
+    const save=()=>{if(!form.title||!form.date)return;addEv({...form,teamId:+form.teamId});setModal(false);setForm({type:"training",teamId:TEAMS[0].id,title:"",date:"",time:"09:00",location:"",opponent:"",home:true});};
+    return (
+      <div style={{padding:"22px"}}>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:16}}>
+          <div style={{display:"flex",alignItems:"center",gap:10}}>
+            <button onClick={()=>{const d=new Date(year,month-1,1);setMonth(d.getMonth());setYear(d.getFullYear());}}
+              style={{background:"var(--bg-secondary)",border:"none",borderRadius:8,padding:"8px 14px",cursor:"pointer",fontSize:16}}>‹</button>
+            <span style={{fontWeight:800,fontSize:16,minWidth:160,textAlign:"center"}}>{MONTHS[month]} {year}</span>
+            <button onClick={()=>{const d=new Date(year,month+1,1);setMonth(d.getMonth());setYear(d.getFullYear());}}
+              style={{background:"var(--bg-secondary)",border:"none",borderRadius:8,padding:"8px 14px",cursor:"pointer",fontSize:16}}>›</button>
+            <button onClick={()=>{setMonth(today.getMonth());setYear(today.getFullYear());}}
+              style={{background:"none",border:"0.5px solid var(--border)",borderRadius:8,padding:"7px 12px",cursor:"pointer",fontSize:12,color:"var(--text-secondary)"}}>Aujourd'hui</button>
+          </div>
+          <BtnPrimary onClick={()=>setModal(true)}><i className="ti ti-plus"/>Ajouter</BtnPrimary>
+        </div>
+ 
+        <div style={{background:"var(--bg-primary)",border:"0.5px solid var(--border)",borderRadius:12,overflow:"hidden"}}>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",background:"var(--bg-secondary)"}}>
+            {["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"].map(d=>(
+              <div key={d} style={{textAlign:"center",fontSize:11,color:"var(--text-secondary)",padding:"10px 4px",fontWeight:600}}>{d}</div>
+            ))}
+          </div>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)"}}>
+            {cells.map((d,i)=>(
+              <div key={i} style={{borderTop:"0.5px solid var(--border)",
+                borderRight:(i+1)%7===0?"none":"0.5px solid var(--border)",minHeight:90,padding:6}}>
+                {d&&<>
+                  <div style={{marginBottom:4}}>
+                    {isT(d)
+                      ?<div style={{width:23,height:23,borderRadius:"50%",background:"#1D9E75",color:"#fff",
+                          display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:800}}>{d}</div>
+                      :<span style={{fontSize:11,color:"var(--text-secondary)",fontWeight:500}}>{d}</span>}
+                  </div>
+                  {evOn(d).slice(0,3).map(ev=>(
+                    <div key={ev.id} onClick={()=>setDetail(ev)} style={{fontSize:10,padding:"2px 5px",borderRadius:4,
+                      marginBottom:2,cursor:"pointer",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",
+                      background:ev.type==="match"?"#FAEEDA":"#E1F5EE",
+                      color:ev.type==="match"?"#854F0B":"#0F6E56",fontWeight:500}}>
+                      {ev.type==="match"?"⚽ ":""}{ev.title}
+                    </div>
+                  ))}
+                  {evOn(d).length>3&&<div style={{fontSize:10,color:"var(--text-tertiary)"}}>+{evOn(d).length-3} autres</div>}
+                </>}
+              </div>
+            ))}
+          </div>
+        </div>
+ 
+        {/* Modal ajout */}
+        <Modal open={modal} onClose={()=>setModal(false)} title="Nouvel événement">
+          <Field label="Type">
+            <select value={form.type} onChange={e=>setForm(p=>({...p,type:e.target.value}))}>
+              <option value="training">Séance d'entraînement</option>
+              <option value="match">Match / Compétition</option>
+            </select>
+          </Field>
+          <Field label="Équipe">
+            <select value={form.teamId} onChange={e=>setForm(p=>({...p,teamId:+e.target.value}))}>
+              {TEAMS.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Titre"><input type="text" value={form.title} onChange={e=>setForm(p=>({...p,title:e.target.value}))} placeholder="Ex: Entraînement U13"/></Field>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+            <Field label="Date"><input type="date" value={form.date} onChange={e=>setForm(p=>({...p,date:e.target.value}))}/></Field>
+            <Field label="Heure"><input type="time" value={form.time} onChange={e=>setForm(p=>({...p,time:e.target.value}))}/></Field>
+          </div>
+          <Field label="Lieu"><input type="text" value={form.location} onChange={e=>setForm(p=>({...p,location:e.target.value}))} placeholder="Terrain principal"/></Field>
+          {form.type==="match"&&<>
+            <Field label="Adversaire"><input type="text" value={form.opponent} onChange={e=>setForm(p=>({...p,opponent:e.target.value}))} placeholder="Nom de l'équipe adverse"/></Field>
+            <Field label="Lieu du match">
+              <select value={form.home?"home":"away"} onChange={e=>setForm(p=>({...p,home:e.target.value==="home"}))}>
+                <option value="home">Domicile</option><option value="away">Extérieur</option>
+              </select>
+            </Field>
+          </>}
+          <SaveBtn onClick={save}>Ajouter l'événement</SaveBtn>
+        </Modal>
+ 
+        {/* Modal détail événement */}
+        <Modal open={!!detail} onClose={()=>setDetail(null)} title="Détail de l'événement">
+          {detail&&<>
+            <div style={{marginBottom:12}}>
+              <Tag color={detail.type==="match"?"amber":"green"}>{detail.type==="match"?"Match":"Entraînement"}</Tag>
+            </div>
+            <div style={{fontSize:18,fontWeight:800,marginBottom:6}}>{detail.title}</div>
+            <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:4}}>
+              <i className="ti ti-calendar" style={{marginRight:6,verticalAlign:-2}}/>
+              {new Date(detail.date+"T12:00").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}
+            </div>
+            <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:4}}>
+              <i className="ti ti-clock" style={{marginRight:6,verticalAlign:-2}}/>{detail.time}
+            </div>
+            <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:12}}>
+              <i className="ti ti-map-pin" style={{marginRight:6,verticalAlign:-2}}/>{detail.location}
+            </div>
+            <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:4}}>
+              <span style={{width:10,height:10,borderRadius:"50%",background:teamOf(detail.teamId).color}}/>
+              <span style={{fontSize:13,fontWeight:600}}>{teamOf(detail.teamId).name}</span>
+            </div>
+            {detail.type==="match"&&<div style={{marginTop:6}}>
+              <Tag color={detail.home?"green":"amber"}>{detail.home?"Domicile":"Extérieur"}</Tag>
+            </div>}
+            <button onClick={()=>{delEv(detail.id);setDetail(null);}} style={{marginTop:16,width:"100%",
+              background:"#FCEBEB",color:"#A32D2D",border:"none",borderRadius:8,padding:"10px",
+              fontSize:13,fontWeight:700,cursor:"pointer"}}>
+              <i className="ti ti-trash" style={{marginRight:6}}/>Supprimer cet événement
+            </button>
+          </>}
+        </Modal>
+      </div>
+    );
+  };
+ 
+  // ── MATCHES ──
+  const Matches = () => {
+    const [modal,setModal]=useState(false);
+    const [form,setForm]=useState({teamId:TEAMS[0].id,title:"",date:"",time:"15:00",location:"",opponent:"",home:true});
+    const matches=filt.filter(e=>e.type==="match").sort((a,b)=>a.date.localeCompare(b.date));
+    const save=()=>{if(!form.title||!form.date)return;addEv({...form,type:"match",teamId:+form.teamId});setModal(false);setForm({teamId:TEAMS[0].id,title:"",date:"",time:"15:00",location:"",opponent:"",home:true});};
+    return (
+      <div style={{padding:22}}>
+        <SectionTitle action={<BtnPrimary onClick={()=>setModal(true)}><i className="ti ti-plus"/>Nouveau match</BtnPrimary>}>
+          Matchs & compétitions
+        </SectionTitle>
+        {matches.length===0&&<div style={{color:"var(--text-tertiary)",textAlign:"center",padding:"40px 0",fontSize:13}}>Aucun match planifié — ajoutez-en un !</div>}
+        <div style={{display:"grid",gap:10}}>
+          {matches.map(ev=>{
+            const t=teamOf(ev.teamId);
+            const past=ev.date<todayStr;
+            const d=new Date(ev.date+"T12:00");
+            return <Card key={ev.id} style={{display:"flex",alignItems:"center",gap:14,opacity:past?0.65:1}}>
+              <div style={{width:50,textAlign:"center",background:"var(--bg-secondary)",borderRadius:9,padding:"8px 4px",flexShrink:0}}>
+                <div style={{fontSize:9,color:"var(--text-tertiary)",textTransform:"uppercase",fontWeight:600}}>
+                  {d.toLocaleDateString("fr-FR",{month:"short"})}
+                </div>
+                <div style={{fontSize:22,fontWeight:800,lineHeight:1}}>{d.getDate()}</div>
+                <div style={{fontSize:9,color:"var(--text-tertiary)"}}>
+                  {d.toLocaleDateString("fr-FR",{weekday:"short"})}
+                </div>
+              </div>
+              <div style={{flex:1,minWidth:0}}>
+                <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:5}}>
+                  <span style={{width:8,height:8,borderRadius:"50%",background:t.color}}/>
+                  <span style={{fontSize:11,color:"var(--text-secondary)",fontWeight:500}}>{t.name}</span>
+                </div>
+                <div style={{fontWeight:700,fontSize:14,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{ev.title}</div>
+                <div style={{fontSize:12,color:"var(--text-secondary)",marginTop:3}}>
+                  <i className="ti ti-clock" style={{fontSize:12,verticalAlign:-1,marginRight:4}}/>{ev.time}
+                  <span style={{margin:"0 6px",color:"var(--border-md)"}}>·</span>
+                  <i className="ti ti-map-pin" style={{fontSize:12,verticalAlign:-1,marginRight:4}}/>{ev.location}
+                </div>
+              </div>
+              <div style={{display:"flex",flexDirection:"column",alignItems:"flex-end",gap:6,flexShrink:0}}>
+                <Tag color={ev.home?"green":"amber"}>{ev.home?"Domicile":"Extérieur"}</Tag>
+                {past&&<Tag color="gray">Terminé</Tag>}
+                <button onClick={()=>delEv(ev.id)} style={{background:"none",border:"none",cursor:"pointer",color:"#E24B4A",fontSize:16,padding:0}}>
+                  <i className="ti ti-trash"/>
+                </button>
+              </div>
+            </Card>;
+          })}
+        </div>
+        <Modal open={modal} onClose={()=>setModal(false)} title="Nouveau match">
+          <Field label="Équipe">
+            <select value={form.teamId} onChange={e=>setForm(p=>({...p,teamId:+e.target.value}))}>
+              {TEAMS.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Titre de la rencontre"><input type="text" value={form.title} onChange={e=>setForm(p=>({...p,title:e.target.value}))} placeholder="Ex: U13 Lions vs Dakar FC"/></Field>
+          <Field label="Adversaire"><input type="text" value={form.opponent} onChange={e=>setForm(p=>({...p,opponent:e.target.value}))} placeholder="Nom de l'équipe adverse"/></Field>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+            <Field label="Date"><input type="date" value={form.date} onChange={e=>setForm(p=>({...p,date:e.target.value}))}/></Field>
+            <Field label="Heure"><input type="time" value={form.time} onChange={e=>setForm(p=>({...p,time:e.target.value}))}/></Field>
+          </div>
+          <Field label="Lieu"><input type="text" value={form.location} onChange={e=>setForm(p=>({...p,location:e.target.value}))} placeholder="Stade ou terrain"/></Field>
+          <Field label="Réception">
+            <select value={form.home?"home":"away"} onChange={e=>setForm(p=>({...p,home:e.target.value==="home"}))}>
+              <option value="home">Domicile</option><option value="away">Extérieur</option>
+            </select>
+          </Field>
+          <SaveBtn onClick={save}>Enregistrer le match</SaveBtn>
+        </Modal>
+      </div>
+    );
+  };
+ 
+  // ── ATTENDANCE ──
+  const Attendance = () => {
+    const [selT,setSelT]=useState(TEAMS[0].id);
+    const tEvs=events.filter(e=>e.type==="training"&&e.teamId===selT).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,10);
+    const tPls=players.filter(p=>p.teamId===selT);
+    const pct=pl=>{if(!tEvs.length)return 0;return Math.round(tEvs.filter(ev=>att[`${ev.id}_${pl.id}`]===true).length/tEvs.length*100);};
+    return (
+      <div style={{padding:22}}>
+        <SectionTitle>Feuilles de présence</SectionTitle>
+        <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:18}}>
+          {TEAMS.map(t=>(
+            <button key={t.id} onClick={()=>setSelT(t.id)} style={{padding:"6px 14px",borderRadius:20,
+              fontSize:12,cursor:"pointer",fontWeight:selT===t.id?700:400,
+              border:selT===t.id?`2px solid ${t.color}`:"0.5px solid var(--border)",
+              background:selT===t.id?t.color+"18":"transparent",
+              color:selT===t.id?t.color:"var(--text-secondary)"}}>
+              {t.short} — {t.name.split("–")[1]?.trim()}
+            </button>
+          ))}
+        </div>
+ 
+        {tPls.length===0&&<div style={{color:"var(--text-tertiary)",textAlign:"center",padding:"40px 0"}}>Aucun joueur dans cette équipe</div>}
+        {tPls.length>0&&tEvs.length===0&&<div style={{color:"var(--text-tertiary)",textAlign:"center",padding:"40px 0"}}>Aucune séance pour cette équipe</div>}
+        {tPls.length>0&&tEvs.length>0&&<>
+          <div style={{background:"var(--bg-primary)",border:"0.5px solid var(--border)",borderRadius:12,overflowX:"auto"}}>
+            <table style={{width:"100%",borderCollapse:"collapse",minWidth:400}}>
+              <thead>
+                <tr style={{background:"var(--bg-secondary)"}}>
+                  <th style={{padding:"10px 14px",fontSize:11,color:"var(--text-secondary)",textAlign:"left",
+                    fontWeight:600,borderBottom:"0.5px solid var(--border)",minWidth:140}}>Joueur</th>
+                  {tEvs.map(ev=>(
+                    <th key={ev.id} style={{padding:"8px 4px",fontSize:10,color:"var(--text-secondary)",textAlign:"center",
+                      fontWeight:600,borderBottom:"0.5px solid var(--border)",minWidth:42}}>
+                      <div>{new Date(ev.date+"T12:00").toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"})}</div>
+                    </th>
+                  ))}
+                  <th style={{padding:"10px 14px",fontSize:11,color:"var(--text-secondary)",textAlign:"center",
+                    fontWeight:600,borderBottom:"0.5px solid var(--border)"}}>Taux</th>
+                </tr>
+              </thead>
+              <tbody>
+                {tPls.map((pl,i)=>(
+                  <tr key={pl.id} style={{borderBottom:"0.5px solid var(--border)"}}>
+                    <td style={{padding:"10px 14px"}}>
+                      <div style={{display:"flex",alignItems:"center",gap:8}}>
+                        <Av name={pl.name} size={26} idx={i}/>
+                        <div>
+                          <div style={{fontSize:12,fontWeight:600}}>{pl.name}</div>
+                          <div style={{fontSize:10,color:"var(--text-tertiary)"}}>{pl.role}</div>
+                        </div>
+                      </div>
+                    </td>
+                    {tEvs.map(ev=>{
+                      const k=`${ev.id}_${pl.id}`;
+                      const v=att[k];
+                      return <td key={ev.id} style={{textAlign:"center",padding:"6px 2px"}}>
+                        <button onClick={()=>toggleAtt(ev.id,pl.id)} style={{width:30,height:30,borderRadius:"50%",
+                          border:"none",cursor:"pointer",fontSize:15,display:"flex",alignItems:"center",
+                          justifyContent:"center",margin:"auto",transition:"background 0.1s",
+                          background:v===true?"#E1F5EE":v===false?"#FCEBEB":"var(--bg-secondary)",
+                          color:v===true?"#1D9E75":v===false?"#E24B4A":"var(--text-tertiary)"}}>
+                          {v===true?"✓":v===false?"✗":"·"}
+                        </button>
+                      </td>;
+                    })}
+                    <td style={{padding:"6px 14px",textAlign:"center"}}>
+                      <span style={{fontSize:13,fontWeight:800,
+                        color:pct(pl)>=80?"#0F6E56":pct(pl)>=60?"#854F0B":"#A32D2D"}}>
+                        {pct(pl)}%
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div style={{fontSize:11,color:"var(--text-tertiary)",marginTop:8,textAlign:"center"}}>
+            Cliquez sur un cercle : ✓ présent · ✗ absent · · non renseigné
+          </div>
+        </>}
+      </div>
+    );
+  };
+ 
+  // ── PLAYERS ──
+  const Players = () => {
+    const [modal,setModal]=useState(false);
+    const [search,setSearch]=useState("");
+    const [form,setForm]=useState({name:"",teamId:TEAMS[0].id,number:"",role:"Joueur"});
+    const list=(filterT===0?players:players.filter(p=>p.teamId===filterT))
+      .filter(p=>p.name.toLowerCase().includes(search.toLowerCase()));
+    const save=()=>{if(!form.name)return;addPl({...form,teamId:+form.teamId,number:+form.number||0});setModal(false);setForm({name:"",teamId:TEAMS[0].id,number:"",role:"Joueur"});};
+    return (
+      <div style={{padding:22}}>
+        <SectionTitle action={<BtnPrimary onClick={()=>setModal(true)}><i className="ti ti-plus"/>Ajouter un joueur</BtnPrimary>}>
+          Joueurs ({list.length})
+        </SectionTitle>
+        <div style={{marginBottom:16}}>
+          <input type="text" value={search} onChange={e=>setSearch(e.target.value)}
+            placeholder="🔍 Rechercher un joueur..." style={{maxWidth:280}}/>
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(200px,1fr))",gap:10}}>
+          {list.map((pl,i)=>{
+            const t=teamOf(pl.teamId);
+            return <Card key={pl.id} style={{display:"flex",flexDirection:"column",gap:10}}>
+              <div style={{display:"flex",alignItems:"center",gap:10}}>
+                <Av name={pl.name} size={42} idx={i}/>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{fontWeight:700,fontSize:13,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{pl.name}</div>
+                  <div style={{fontSize:11,color:"var(--text-secondary)"}}>N°{pl.number} · {pl.role}</div>
+                </div>
+                <button onClick={()=>delPl(pl.id)} style={{background:"none",border:"none",cursor:"pointer",color:"#E24B4A",fontSize:16}}>
+                  <i className="ti ti-trash"/>
+                </button>
+              </div>
+              <div style={{display:"flex",alignItems:"center",gap:6,paddingTop:6,borderTop:"0.5px solid var(--border)"}}>
+                <span style={{width:8,height:8,borderRadius:"50%",background:t.color}}/>
+                <span style={{fontSize:11,color:"var(--text-secondary)",fontWeight:500}}>{t.name}</span>
+              </div>
+            </Card>;
+          })}
+        </div>
+        {list.length===0&&<div style={{color:"var(--text-tertiary)",textAlign:"center",padding:"40px 0"}}>Aucun joueur trouvé</div>}
+        <Modal open={modal} onClose={()=>setModal(false)} title="Nouveau joueur">
+          <Field label="Nom complet"><input type="text" value={form.name} onChange={e=>setForm(p=>({...p,name:e.target.value}))} placeholder="Prénom Nom"/></Field>
+          <Field label="Équipe">
+            <select value={form.teamId} onChange={e=>setForm(p=>({...p,teamId:+e.target.value}))}>
+              {TEAMS.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+          </Field>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+            <Field label="N° maillot"><input type="number" value={form.number} onChange={e=>setForm(p=>({...p,number:e.target.value}))} placeholder="10"/></Field>
+            <Field label="Rôle">
+              <select value={form.role} onChange={e=>setForm(p=>({...p,role:e.target.value}))}>
+                <option>Joueur</option><option>Gardien</option><option>Capitaine</option>
+              </select>
+            </Field>
+          </div>
+          <SaveBtn onClick={save}>Ajouter le joueur</SaveBtn>
+        </Modal>
+      </div>
+    );
+  };
+ 
+  // ── COACHES ──
+  const Coaches = () => {
+    const [modal,setModal]=useState(false);
+    const [form,setForm]=useState({name:"",teamId:TEAMS[0].id,phone:""});
+    const list=filterT===0?coaches:coaches.filter(c=>c.teamId===filterT);
+    const save=()=>{if(!form.name)return;addCo({...form,teamId:+form.teamId});setModal(false);setForm({name:"",teamId:TEAMS[0].id,phone:""});};
+    return (
+      <div style={{padding:22}}>
+        <SectionTitle action={<BtnPrimary onClick={()=>setModal(true)}><i className="ti ti-plus"/>Ajouter un entraîneur</BtnPrimary>}>
+          Entraîneurs ({list.length})
+        </SectionTitle>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(250px,1fr))",gap:10}}>
+          {list.map((c,i)=>{
+            const t=teamOf(c.teamId);
+            return <Card key={c.id}>
+              <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:12}}>
+                <Av name={c.name} size={46} idx={i}/>
+                <div style={{flex:1}}>
+                  <div style={{fontWeight:700,fontSize:14}}>{c.name}</div>
+                  <div style={{fontSize:11,color:"var(--text-secondary)",marginTop:2}}>Entraîneur principal</div>
+                </div>
+                <button onClick={()=>delCo(c.id)} style={{background:"none",border:"none",cursor:"pointer",color:"#E24B4A",fontSize:16}}>
+                  <i className="ti ti-trash"/>
+                </button>
+              </div>
+              <div style={{borderTop:"0.5px solid var(--border)",paddingTop:10,display:"flex",flexDirection:"column",gap:6}}>
+                <div style={{display:"flex",alignItems:"center",gap:6}}>
+                  <span style={{width:8,height:8,borderRadius:"50%",background:t.color}}/>
+                  <span style={{fontSize:12,color:"var(--text-secondary)",fontWeight:500}}>{t.name}</span>
+                </div>
+                {c.phone&&<div style={{fontSize:12,color:"var(--text-secondary)",display:"flex",alignItems:"center",gap:6}}>
+                  <i className="ti ti-phone" style={{fontSize:14}}/>{c.phone}
+                </div>}
+              </div>
+            </Card>;
+          })}
+        </div>
+        {list.length===0&&<div style={{color:"var(--text-tertiary)",textAlign:"center",padding:"40px 0"}}>Aucun entraîneur</div>}
+        <Modal open={modal} onClose={()=>setModal(false)} title="Nouvel entraîneur">
+          <Field label="Nom complet"><input type="text" value={form.name} onChange={e=>setForm(p=>({...p,name:e.target.value}))} placeholder="Prénom Nom"/></Field>
+          <Field label="Équipe responsable">
+            <select value={form.teamId} onChange={e=>setForm(p=>({...p,teamId:+e.target.value}))}>
+              {TEAMS.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Téléphone"><input type="text" value={form.phone} onChange={e=>setForm(p=>({...p,phone:e.target.value}))} placeholder="+221 77 000 00 00"/></Field>
+          <SaveBtn onClick={save}>Enregistrer l'entraîneur</SaveBtn>
+        </Modal>
+      </div>
+    );
+  };
+ 
+  const PAGES = {dashboard:<Dashboard/>,calendar:<Calendar/>,matches:<Matches/>,
+    attendance:<Attendance/>,players:<Players/>,coaches:<Coaches/>};
+ 
+  return (
+    <div style={{display:"flex",height:"100vh",overflow:"hidden"}}>
+      <Sidebar/>
+      <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+        <Topbar/>
+        <div style={{flex:1,overflowY:"auto"}}>
+          {PAGES[page]}
+        </div>
+      </div>
+    </div>
+  );
+}
+ 
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
+ 
